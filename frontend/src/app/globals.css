@@ -1,0 +1,213 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─────────────────────────────────────────────────────────────────────── */
+/* CSS Variables (Light / Dark Theme)                                      */
+/* ─────────────────────────────────────────────────────────────────────── */
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 221.2 83.2% 53.3%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 221.2 83.2% 53.3%;
+    --radius: 0.5rem;
+    --sidebar-width: 256px;
+    --header-height: 64px;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 217.2 91.2% 59.8%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 224.3 76.3% 48%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  h1 { @apply scroll-m-20 text-4xl font-extrabold tracking-tight lg:text-5xl; }
+  h2 { @apply scroll-m-20 text-3xl font-semibold tracking-tight; }
+  h3 { @apply scroll-m-20 text-2xl font-semibold tracking-tight; }
+  h4 { @apply scroll-m-20 text-xl font-semibold tracking-tight; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────── */
+/* Custom Components                                                        */
+/* ─────────────────────────────────────────────────────────────────────── */
+@layer components {
+  /* Sidebar */
+  .sidebar-item {
+    @apply flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium
+           text-muted-foreground hover:text-foreground hover:bg-accent
+           transition-colors duration-150 cursor-pointer;
+  }
+  .sidebar-item.active {
+    @apply bg-primary/10 text-primary;
+  }
+
+  /* Card */
+  .card-base {
+    @apply bg-card rounded-xl border shadow-card p-6;
+  }
+
+  /* Status Badge */
+  .status-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full
+           text-xs font-semibold uppercase tracking-wide;
+  }
+  .status-available  { @apply bg-green-100  text-green-700  dark:bg-green-900/30  dark:text-green-400; }
+  .status-assigned   { @apply bg-blue-100   text-blue-700   dark:bg-blue-900/30   dark:text-blue-400; }
+  .status-in_repair  { @apply bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400; }
+  .status-reserved   { @apply bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400; }
+  .status-retired    { @apply bg-gray-100   text-gray-600   dark:bg-gray-800      dark:text-gray-400; }
+  .status-lost       { @apply bg-red-100    text-red-700    dark:bg-red-900/30    dark:text-red-400; }
+  .status-stolen     { @apply bg-red-200    text-red-800    dark:bg-red-900/50    dark:text-red-300; }
+  .status-in_transit { @apply bg-cyan-100   text-cyan-700   dark:bg-cyan-900/30   dark:text-cyan-400; }
+
+  /* Metric card */
+  .metric-card {
+    @apply card-base flex flex-col gap-2 min-w-0;
+  }
+  .metric-value {
+    @apply text-3xl font-bold tabular-nums tracking-tight;
+  }
+  .metric-label {
+    @apply text-sm text-muted-foreground font-medium;
+  }
+  .metric-trend-up   { @apply text-green-600 dark:text-green-400; }
+  .metric-trend-down { @apply text-red-600 dark:text-red-400; }
+
+  /* Table */
+  .data-table {
+    @apply w-full text-sm;
+  }
+  .data-table thead tr {
+    @apply border-b bg-muted/50;
+  }
+  .data-table th {
+    @apply h-11 px-4 text-left font-semibold text-muted-foreground
+           whitespace-nowrap;
+  }
+  .data-table tbody tr {
+    @apply border-b hover:bg-muted/30 transition-colors;
+  }
+  .data-table td {
+    @apply px-4 py-3;
+  }
+
+  /* Alert banner */
+  .alert-banner {
+    @apply flex items-start gap-3 p-4 rounded-lg border text-sm;
+  }
+  .alert-critical { @apply bg-red-50    border-red-200    dark:bg-red-950/30  dark:border-red-800; }
+  .alert-warning  { @apply bg-amber-50  border-amber-200  dark:bg-amber-950/30 dark:border-amber-800; }
+  .alert-info     { @apply bg-blue-50   border-blue-200   dark:bg-blue-950/30 dark:border-blue-800; }
+  .alert-success  { @apply bg-green-50  border-green-200  dark:bg-green-950/30 dark:border-green-800; }
+
+  /* Shimmer skeleton */
+  .skeleton {
+    @apply animate-pulse bg-muted rounded-md;
+  }
+
+  /* Live indicator */
+  .live-dot {
+    @apply relative inline-flex h-2.5 w-2.5;
+  }
+  .live-dot::before {
+    content: '';
+    @apply absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75 animate-ping;
+  }
+  .live-dot::after {
+    content: '';
+    @apply relative inline-flex h-2.5 w-2.5 rounded-full bg-green-500;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────── */
+/* Scrollbar                                                                */
+/* ─────────────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar       { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
+
+/* ─────────────────────────────────────────────────────────────────────── */
+/* Camera feed overlay                                                      */
+/* ─────────────────────────────────────────────────────────────────────── */
+.camera-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.detection-box {
+  position: absolute;
+  border: 2px solid #3b82f6;
+  border-radius: 4px;
+}
+.detection-label {
+  position: absolute;
+  top: -24px;
+  left: 0;
+  background: #3b82f6;
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+/* ─────────────────────────────────────────────────────────────────────── */
+/* Chat message bubbles                                                     */
+/* ─────────────────────────────────────────────────────────────────────── */
+.chat-bubble-user {
+  @apply bg-primary text-primary-foreground rounded-2xl rounded-br-sm px-4 py-2.5 max-w-[80%] ml-auto;
+}
+.chat-bubble-ai {
+  @apply bg-muted rounded-2xl rounded-bl-sm px-4 py-2.5 max-w-[80%];
+}
+
+/* ─────────────────────────────────────────────────────────────────────── */
+/* Print styles (audit reports)                                             */
+/* ─────────────────────────────────────────────────────────────────────── */
+@media print {
+  .no-print { display: none !important; }
+  .print-break { page-break-before: always; }
+  body { background: white; color: black; }
+  .card-base { border: 1px solid #e5e7eb; box-shadow: none; }
+}

@@ -1,0 +1,386 @@
+# AI-ITAMS Helm Chart
+# Default values for production deployment on EKS/AKS/GKE
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Global
+# ─────────────────────────────────────────────────────────────────────────────
+global:
+  imageRegistry: ""                          # e.g., 123456789.dkr.ecr.us-east-1.amazonaws.com
+  imagePullSecrets:
+    - name: ecr-registry-secret
+  environment: production
+  orgName: "enterprise"
+  storageClass: "gp3"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Asset Service
+# ─────────────────────────────────────────────────────────────────────────────
+assetService:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: itams/asset-service
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8001
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  env:
+    LOG_LEVEL: INFO
+    WORKERS: "4"
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8001
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: 8001
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Vision Service (GPU)
+# ─────────────────────────────────────────────────────────────────────────────
+visionService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: itams/vision-service
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8002
+  resources:
+    requests:
+      cpu: 2000m
+      memory: 8Gi
+      nvidia.com/gpu: "1"
+    limits:
+      cpu: 8000m
+      memory: 16Gi
+      nvidia.com/gpu: "1"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    # KEDA — scale based on Kafka lag
+    keda:
+      enabled: true
+      pollingInterval: 30
+      cooldownPeriod: 300
+      kafkaTopic: asset.detections
+      lagThreshold: "100"
+  nodeSelector:
+    node-type: gpu
+    accelerator: nvidia-a10g
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  env:
+    USE_TENSORRT: "true"
+    TRT_BATCH_SIZE: "1"
+    DETECTION_MODE: fast
+  volumeMounts:
+    - name: models
+      mountPath: /models
+      readOnly: true
+  volumes:
+    - name: models
+      persistentVolumeClaim:
+        claimName: models-pvc
+
+# ─────────────────────────────────────────────────────────────────────────────
+# OCR Service (GPU)
+# ─────────────────────────────────────────────────────────────────────────────
+ocrService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: itams/ocr-service
+    tag: "1.0.0"
+  service:
+    type: ClusterIP
+    port: 8003
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 4Gi
+      nvidia.com/gpu: "1"
+    limits:
+      cpu: 4000m
+      memory: 8Gi
+      nvidia.com/gpu: "1"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+  nodeSelector:
+    node-type: gpu
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tracking Service
+# ─────────────────────────────────────────────────────────────────────────────
+trackingService:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: itams/tracking-service
+    tag: "1.0.0"
+  service:
+    type: ClusterIP
+    port: 8004
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 15
+
+# ─────────────────────────────────────────────────────────────────────────────
+# LLM Service
+# ─────────────────────────────────────────────────────────────────────────────
+llmService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: itams/llm-service
+    tag: "1.0.0"
+  service:
+    type: ClusterIP
+    port: 8008
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+    limits:
+      cpu: 4000m
+      memory: 8Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 60   # Lower threshold — LLM calls can be slow
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Auth Service
+# ─────────────────────────────────────────────────────────────────────────────
+authService:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: itams/auth-service
+    tag: "1.0.0"
+  service:
+    type: ClusterIP
+    port: 8007
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Frontend
+# ─────────────────────────────────────────────────────────────────────────────
+frontend:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: itams/frontend
+    tag: "1.0.0"
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ingress
+# ─────────────────────────────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"    # For image uploads
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"  # For LLM responses
+    nginx.ingress.kubernetes.io/rate-limit: "100"          # req/min per IP
+    nginx.ingress.kubernetes.io/rate-limit-burst: "200"
+  hosts:
+    - host: itams.yourenterprise.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend: frontend
+        - path: /api/v1
+          pathType: Prefix
+          backend: kong
+        - path: /ws
+          pathType: Prefix
+          backend: kong
+  tls:
+    - secretName: itams-tls
+      hosts:
+        - itams.yourenterprise.com
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Kong API Gateway
+# ─────────────────────────────────────────────────────────────────────────────
+kong:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: kong
+    tag: "3.6-alpine"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  rateLimiting:
+    enabled: true
+    requestsPerMinute: 100
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Data Services (Use managed services in production)
+# ─────────────────────────────────────────────────────────────────────────────
+postgresql:
+  enabled: false                 # Use AWS RDS / Azure Database in production
+  external:
+    host: ""                     # Override from secrets
+    port: 5432
+    database: itams
+    secretName: postgres-secret
+
+redis:
+  enabled: false                 # Use AWS ElastiCache in production
+  external:
+    host: ""
+    port: 6379
+    secretName: redis-secret
+
+kafka:
+  enabled: false                 # Use AWS MSK / Confluent Cloud in production
+  external:
+    bootstrapServers: ""
+    secretName: kafka-secret
+
+elasticsearch:
+  enabled: false                 # Use AWS OpenSearch in production
+  external:
+    url: ""
+    secretName: es-secret
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Secrets (Kubernetes Secrets)
+# ─────────────────────────────────────────────────────────────────────────────
+secrets:
+  # All sensitive values stored in AWS Secrets Manager / Vault
+  # Injected via External Secrets Operator
+  externalSecrets:
+    enabled: true
+    secretStoreRef:
+      name: aws-secrets-manager
+      kind: ClusterSecretStore
+    refreshInterval: 1h
+    secrets:
+      - name: postgres-secret
+        remoteRef: itams/production/postgres
+      - name: redis-secret
+        remoteRef: itams/production/redis
+      - name: openai-secret
+        remoteRef: itams/production/openai
+      - name: jwt-secret
+        remoteRef: itams/production/jwt
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Monitoring
+# ─────────────────────────────────────────────────────────────────────────────
+monitoring:
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    path: /metrics
+  prometheusRule:
+    enabled: true
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Pod Security
+# ─────────────────────────────────────────────────────────────────────────────
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Network Policies
+# ─────────────────────────────────────────────────────────────────────────────
+networkPolicy:
+  enabled: true
+  # Default deny-all, then explicitly allow service-to-service
+  defaultDenyAll: true
+  allowedPeers:
+    - assetService
+    - visionService
+    - ocrService
+    - trackingService
+    - authService
+    - llmService
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Pod Topology Spread
+# ─────────────────────────────────────────────────────────────────────────────
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
